@@ -1,0 +1,386 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cadastro - EcoConecta</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 24px 16px;
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #10251d, #245c43);
+        }
+
+        .cadastro-container {
+            width: 100%;
+            max-width: 440px;
+            padding: 32px;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 15px 40px #0003;
+        }
+
+        .logo {
+            text-align: center;
+            font-size: 44px;
+        }
+
+        h1 {
+            margin: 8px 0;
+            text-align: center;
+            color: #245c43;
+        }
+
+        .subtitulo {
+            margin-bottom: 25px;
+            text-align: center;
+            color: #666;
+            font-size: 14px;
+        }
+
+        .campo {
+            margin-bottom: 17px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 7px;
+            color: #333;
+            font-weight: bold;
+        }
+
+        input,
+        select {
+            width: 100%;
+            padding: 13px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            background: white;
+            font-size: 15px;
+        }
+
+        input:focus,
+        select:focus {
+            outline: 2px solid #47976b;
+            border-color: transparent;
+        }
+
+        .senha-container {
+            display: flex;
+            gap: 8px;
+        }
+
+        .senha-container input {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .mostrar-senha {
+            padding: 0 10px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            background: white;
+            cursor: pointer;
+        }
+
+        .botao-cadastrar {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 8px;
+            background: #26734d;
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .botao-cadastrar:hover {
+            background: #1b593a;
+        }
+
+        .botao-cadastrar:disabled {
+            opacity: 0.6;
+            cursor: wait;
+        }
+
+        #mensagem {
+            margin-top: 16px;
+            text-align: center;
+            font-size: 14px;
+            overflow-wrap: anywhere;
+        }
+
+        .login-link {
+            margin-top: 22px;
+            text-align: center;
+            color: #666;
+            font-size: 14px;
+        }
+
+        .login-link a {
+            color: #26734d;
+            font-weight: bold;
+        }
+
+        @media (max-width: 480px) {
+            .cadastro-container {
+                padding: 24px 20px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <main class="cadastro-container">
+
+        <div class="logo">♻️</div>
+
+        <h1>Crie sua conta</h1>
+
+        <p class="subtitulo">
+            Faça parte do EcoConecta!
+        </p>
+
+        <form id="formCadastro">
+
+            <div class="campo">
+                <label for="tipo_usuario">Tipo de usuário</label>
+
+                <select id="tipo_usuario" required>
+                    <option value="">Selecione uma opção</option>
+                    <option value="cliente">Cliente</option>
+                    <option value="cooperativa">Cooperativa</option>
+                </select>
+            </div>
+
+            <div class="campo">
+                <label for="nome">Nome completo ou nome da cooperativa</label>
+
+                <input
+                    type="text"
+                    id="nome"
+                    name="nome"
+                    placeholder="Digite seu nome"
+                    autocomplete="name"
+                    required
+                >
+            </div>
+
+            <div class="campo">
+                <label for="email">E-mail</label>
+
+                <input
+                    type="email"
+                    id="email"
+                    name="email"
+                    placeholder="seuemail@exemplo.com"
+                    autocomplete="email"
+                    required
+                >
+            </div>
+
+            <div class="campo">
+                <label for="senha">Senha</label>
+
+                <div class="senha-container">
+                    <input
+                        type="password"
+                        id="senha"
+                        name="senha"
+                        placeholder="Crie uma senha"
+                        autocomplete="new-password"
+                        minlength="6"
+                        required
+                    >
+
+                    <button
+                        type="button"
+                        class="mostrar-senha"
+                        data-alvo="senha"
+                    >
+                        Mostrar
+                    </button>
+                </div>
+            </div>
+
+            <div class="campo">
+                <label for="confirmar_senha">Confirmar senha</label>
+
+                <div class="senha-container">
+                    <input
+                        type="password"
+                        id="confirmar_senha"
+                        name="confirmar_senha"
+                        placeholder="Digite a senha novamente"
+                        autocomplete="new-password"
+                        minlength="6"
+                        required
+                    >
+
+                    <button
+                        type="button"
+                        class="mostrar-senha"
+                        data-alvo="confirmar_senha"
+                    >
+                        Mostrar
+                    </button>
+                </div>
+            </div>
+
+            <button
+                type="submit"
+                class="botao-cadastrar"
+                id="botaoCadastrar"
+            >
+                Criar conta
+            </button>
+
+            <div
+                id="mensagem"
+                role="status"
+                aria-live="polite"
+            ></div>
+
+        </form>
+
+        <p class="login-link">
+            Já tem uma conta?
+            <a href="login.html">Entrar</a>
+        </p>
+
+    </main>
+
+    <script>
+        const API = 'http://localhost:3000';
+
+        const form = document.getElementById('formCadastro');
+        const mensagem = document.getElementById('mensagem');
+        const botao = document.getElementById('botaoCadastrar');
+
+        // Mostrar ou ocultar as senhas
+        document.querySelectorAll('.mostrar-senha')
+            .forEach(function (botaoSenha) {
+                botaoSenha.addEventListener('click', function () {
+                    const campo = document.getElementById(
+                        this.dataset.alvo
+                    );
+
+                    const mostrar = campo.type === 'password';
+
+                    campo.type = mostrar ? 'text' : 'password';
+
+                    this.textContent = mostrar
+                        ? 'Ocultar'
+                        : 'Mostrar';
+                });
+            });
+
+        // Enviar cadastro para a API
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+
+            mensagem.textContent = '';
+            mensagem.style.color = '#b42318';
+
+            const nome = document.getElementById('nome')
+                .value.trim();
+
+            const email = document.getElementById('email')
+                .value.trim();
+
+            const senha = document.getElementById('senha')
+                .value;
+
+            const confirmarSenha =
+                document.getElementById('confirmar_senha').value;
+
+            const tipoUsuario =
+                document.getElementById('tipo_usuario').value;
+
+            if (senha !== confirmarSenha) {
+                mensagem.textContent = 'As senhas não são iguais.';
+                return;
+            }
+
+            const dados = {
+                nome: nome,
+                email: email,
+                senha: senha,
+                tipo_usuario: tipoUsuario
+            };
+
+            botao.disabled = true;
+            botao.textContent = 'Cadastrando...';
+
+            try {
+                const resposta = await fetch(`${API}/usuarios`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(dados)
+                });
+
+                // Ler a resposta como texto primeiro para
+                // identificar respostas que não sejam JSON.
+                const texto = await resposta.text();
+
+                let resultado;
+
+                try {
+                    resultado = JSON.parse(texto);
+                } catch {
+                    throw new Error(
+                        'O servidor retornou uma resposta inesperada. ' +
+                        'Verifique a rota POST /usuarios no backend.'
+                    );
+                }
+
+                if (!resposta.ok) {
+                    throw new Error(
+                        resultado.erro ||
+                        resultado.mensagem ||
+                        'Não foi possível criar a conta.'
+                    );
+                }
+
+                mensagem.style.color = '#26734d';
+
+                mensagem.textContent =
+                    resultado.mensagem ||
+                    resultado.message ||
+                    'Cadastro realizado com sucesso!';
+
+                form.reset();
+
+                // Aguarde a mensagem antes de voltar ao login.
+                setTimeout(function () {
+                    window.location.href = 'login.html';
+                }, 2000);
+
+            } catch (erro) {
+                mensagem.style.color = '#b42318';
+
+                mensagem.textContent =
+                    erro.message ||
+                    'Erro ao conectar com o servidor.';
+            } finally {
+                botao.disabled = false;
+                botao.textContent = 'Criar conta';
+            }
+        });
+    </script>
+</body>
+</html>

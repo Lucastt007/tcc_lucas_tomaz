@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meus pontos - EcoConecta</title>
+<link rel="stylesheet" href="estilo.css">
+<style>
+dialog{width:min(640px,94vw)}
+.dois{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dois .larga{grid-column:1/-1}
+.chk{display:flex;align-items:center;gap:8px}
+.chk input{width:auto;height:auto}
+@media(max-width:560px){.dois{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app"><nav class="menu" id="menu"></nav>
+<div class="main"><header class="topo" id="topo"></header>
+<main class="conteudo">
+  <div class="mig" id="mig"></div>
+  <div class="titulo"><h1>Meus pontos</h1><button class="btn" id="novo">+ Novo ponto</button></div>
+  <div class="barra"><div class="busca"><span class="lupa"></span>
+    <input id="busca" placeholder="Digite para buscar" aria-label="Buscar"></div>
+    <details class="colunas"><summary class="btn sec">Colunas <span>&#9662;</span></summary>
+      <div class="menu-col painel">
+        <label><input type="checkbox" data-c="cidade" checked>Município</label>
+        <label><input type="checkbox" data-c="itens" checked>Tipos aceitos</label>
+        <label><input type="checkbox" data-c="status" checked>Ativo</label>
+      </div></details></div>
+  <div class="painel rolagem"><table id="tab">
+    <thead><tr><th>Nome do ponto</th><th class="c-cidade">Município</th><th class="c-itens">Tipos aceitos</th><th class="c-status">Ativo</th><th></th></tr></thead>
+    <tbody id="corpo"><tr><td colspan="5">Carregando...</td></tr></tbody>
+  </table></div>
+</main></div></div>
+
+<dialog id="dlg"><div class="dlg">
+  <h2 id="dlgTitulo">Novo ponto</h2>
+  <form id="form">
+    <div class="dois" id="campos"></div>
+    <label class="chk"><input type="checkbox" name="aceita_pilhas_baterias"> Aceita pilhas e baterias</label>
+    <label class="chk"><input type="checkbox" name="aceita_eletrodomesticos"> Aceita eletrodomésticos</label>
+    <div id="msg" role="status" class="mut"></div>
+    <div class="acoes"><button type="button" class="btn sec" id="cancelar">Cancelar</button>
+      <button type="submit" class="btn">Salvar</button></div>
+  </form>
+</div></dialog>
+
+<script src="comum.js"></script>
+<script>
+if (!coop) location.href = 'login.html';
+const cab = () => ({ 'Content-Type': 'application/json', Authorization: 'Bearer ' + localStorage.getItem('token') });
+const dlg = document.getElementById('dlg'), f = document.getElementById('form'), msg = document.getElementById('msg');
+let meus = [], editando = null;
+
+// [campo, rótulo, ocupa a linha toda, obrigatório]
+const CAMPOS = [
+  ['nome_cooperativa', 'Nome do ponto de coleta', 1, 1],
+  ['endereco', 'Endereço completo (rua, número, bairro)', 1, 1],
+  ['cidade', 'Município', 0, 1], ['cep', 'CEP', 0, 0],
+  ['telefone', 'Telefone', 0, 0], ['whatsapp', 'WhatsApp', 0, 0],
+  ['email', 'E-mail', 1, 0], ['responsavel', 'Responsável pelo ponto', 1, 0],
+  ['itens_aceitos', 'Tipos de equipamentos aceitos', 1, 0],
+  ['horario_funcionamento', 'Horário de funcionamento', 1, 0]
+];
+document.getElementById('campos').innerHTML = CAMPOS.map(([n, r, l, q]) =>
+  `<label class="f${l ? ' larga' : ''}">${r}<input name="${n}"${q ? ' required' : ''}${n === 'email' ? ' type="email"' : ''}></label>`).join('');
+
+async function carregar() {
+  try {
+    const todos = await (await fetch(API + '/pontos')).json();
+    meus = todos.filter(p => Number(p.usuario_id) === Number(usuario.id));
+    desenhar();
+  } catch {
+    document.getElementById('corpo').innerHTML = '<tr><td colspan="5">Não foi possível carregar. O servidor está rodando?</td></tr>';
+  }
+}
+function desenhar() {
+  const q = document.getElementById('busca').value.toLowerCase();
+  const vis = meus.filter(p => `${p.nome_cooperativa} ${p.cidade} ${p.itens_aceitos}`.toLowerCase().includes(q));
+  document.getElementById('corpo').innerHTML = vis.length ? vis.map(p => `<tr>
+    <td><b>${esc(p.nome_cooperativa)}</b></td><td class="c-cidade"><span class="badge">${esc(p.cidade)}</span></td>
+    <td class="c-itens">${esc(p.itens_aceitos)}</td>
+    <td class="c-status">${p.status === 'Ativo' ? '<span class="ok">' + svg('ok') + '</span>' : esc(p.status)}</td>
+    <td style="text-align:right;white-space:nowrap"><span class="grp">
+      <button class="ic" data-a="editar" data-id="${p.id}" title="Editar">${svg('editar')}</button>
+      <button class="ic del" data-a="excluir" data-id="${p.id}" title="Excluir">${svg('excluir')}</button></span></td></tr>`).join('')
+    : '<tr><td colspan="5">Nenhum ponto cadastrado. Clique em "+ Novo ponto".</td></tr>';
+}
+function abrir(p) {
+  editando = p; f.reset(); msg.textContent = '';
+  document.getElementById('dlgTitulo').textContent = p ? 'Editar ponto' : 'Novo ponto';
+  if (p) {
+    CAMPOS.forEach(([n]) => f.elements[n].value = p[n] ?? '');
+    f.elements.aceita_pilhas_baterias.checked = !!+p.aceita_pilhas_baterias;
+    f.elements.aceita_eletrodomesticos.checked = !!+p.aceita_eletrodomesticos;
+  }
+  dlg.showModal();
+}
+document.getElementById('novo').onclick = () => abrir(null);
+document.getElementById('cancelar').onclick = () => dlg.close();
+document.getElementById('busca').oninput = desenhar;
+document.getElementById('corpo').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const p = meus.find(x => x.id == b.dataset.id);
+  if (b.dataset.a === 'editar') return abrir(p);
+  if (!confirm(`Excluir o ponto "${p.nome_cooperativa}"?`)) return;
+  const r = await fetch(`${API}/pontos/${p.id}`, { method: 'DELETE', headers: cab() });
+  r.ok ? carregar() : alert('Não foi possível excluir o ponto.');
+};
+f.onsubmit = async e => {
+  e.preventDefault();
+  const d = Object.fromEntries(new FormData(f));
+  d.aceita_pilhas_baterias = f.elements.aceita_pilhas_baterias.checked ? 1 : 0;
+  d.aceita_eletrodomesticos = f.elements.aceita_eletrodomesticos.checked ? 1 : 0;
+  if (!editando) d.usuario_id = usuario.id;
+  msg.textContent = 'Salvando e localizando o endereço...';
+  try {
+    const r = await fetch(editando ? `${API}/pontos/${editando.id}` : API + '/pontos',
+      { method: editando ? 'PUT' : 'POST', headers: cab(), body: JSON.stringify(d) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.erro || 'Não foi possível salvar.');
+    dlg.close(); carregar();
+  } catch (err) { msg.textContent = err.message; }
+};
+document.querySelectorAll('[data-c]').forEach(c => c.onchange = () =>
+  document.getElementById('tab').classList.toggle('sem-' + c.dataset.c, !c.checked));
+carregar();
+</script>
+</body>
+</html>

@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - EcoConecta</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #10251d, #245c43);
+        }
+        .login-container {
+            width: 100%;
+            max-width: 420px;
+            padding: 35px;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 15px 40px #0003;
+        }
+        .logo {
+            text-align: center;
+            font-size: 48px;
+        }
+
+        h1 {
+            margin-bottom: 8px;
+            text-align: center;
+            color: #245c43;
+        }
+        .subtitulo {
+            margin-bottom: 28px;
+            text-align: center;
+            color: #666;
+            font-size: 14px;
+        }
+        .campo {
+            margin-bottom: 18px;
+        }
+        label {
+            display: block;
+            margin-bottom: 7px;
+            font-weight: bold;
+            color: #333;
+        }
+        input,
+        select {
+            width: 100%;
+            padding: 13px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            background: white;
+            font-size: 15px;
+        }
+
+        input:focus,
+        select:focus {
+            outline: 2px solid #47976b;
+            border-color: transparent;
+        }
+        .senha-container {
+            display: flex;
+            gap: 8px;
+        }
+
+        .senha-container input {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .mostrar-senha {
+            padding: 0 10px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            background: white;
+            cursor: pointer;
+        }
+
+        .entrar {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 8px;
+            background: #26734d;
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .entrar:hover {
+            background: #1b593a;
+        }
+
+        .entrar:disabled {
+            opacity: 0.6;
+            cursor: wait;
+        }
+
+        #mensagem {
+            margin-top: 16px;
+            text-align: center;
+            font-size: 14px;
+            overflow-wrap: anywhere;
+        }
+
+        .cadastro {
+            margin-top: 22px;
+            text-align: center;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .cadastro a {
+            color: #26734d;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+    <main class="login-container">
+
+        <div class="logo">♻️</div>
+
+        <h1>EcoConecta</h1>
+
+        <p class="subtitulo">
+            Entre para acessar sua conta
+        </p>
+
+        <form id="formLogin">
+
+            <div class="campo">
+                <label for="tipo_usuario">Tipo de usuário</label>
+
+                <select id="tipo_usuario" required>
+                    <option value="">
+                        Selecione seu tipo de usuário
+                    </option>
+                    <option value="cliente">Cliente</option>
+                    <option value="cooperativa">Cooperativa</option>
+                </select>
+            </div>
+
+            <div class="campo">
+                <label for="email">E-mail</label>
+
+                <input
+                    type="email"
+                    id="email"
+                    autocomplete="username"
+                    placeholder="seuemail@exemplo.com"
+                    required
+                >
+            </div>
+
+            <div class="campo">
+                <label for="senha">Senha</label>
+
+                <div class="senha-container">
+                    <input
+                        type="password"
+                        id="senha"
+                        autocomplete="current-password"
+                        placeholder="Digite sua senha"
+                        required
+                    >
+
+                    <button
+                        type="button"
+                        class="mostrar-senha"
+                        id="mostrarSenha"
+                    >
+                        Mostrar
+                    </button>
+                </div>
+            </div>
+
+            <button
+                type="submit"
+                class="entrar"
+                id="botaoEntrar"
+            >
+                Entrar
+            </button>
+
+            <div
+                id="mensagem"
+                role="status"
+                aria-live="polite"
+            ></div>
+
+        </form>
+
+        <p class="cadastro">
+            Ainda não tem uma conta?
+            <a href="cadastro.html">Cadastre-se</a>
+        </p>
+
+    </main>
+
+    <script>
+        const API = 'http://localhost:3000';
+
+        const form = document.getElementById('formLogin');
+        const mensagem = document.getElementById('mensagem');
+        const botao = document.getElementById('botaoEntrar');
+
+        // Mostrar ou ocultar a senha
+        document.getElementById('mostrarSenha')
+            .addEventListener('click', function () {
+                const senha = document.getElementById('senha');
+
+                const visivel = senha.type === 'password';
+
+                senha.type = visivel ? 'text' : 'password';
+
+                this.textContent = visivel
+                    ? 'Ocultar'
+                    : 'Mostrar';
+            });
+
+        // Realizar login
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+
+            mensagem.textContent = '';
+            mensagem.style.color = '#b42318';
+
+            botao.disabled = true;
+            botao.textContent = 'Entrando...';
+
+            let redirecionando = false;
+
+            const dados = {
+                tipo_usuario:
+                    document.getElementById('tipo_usuario').value,
+
+                email:
+                    document.getElementById('email').value.trim(),
+
+                senha:
+                    document.getElementById('senha').value
+            };
+
+            try {
+                const resposta = await fetch(`${API}/login`, {
+                    method: 'POST',
+
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+
+                    body: JSON.stringify(dados)
+                });
+
+                const resultado = await resposta.json();
+
+                if (!resposta.ok) {
+                    throw new Error(
+                        resultado.erro ||
+                        'E-mail, senha ou tipo de usuário inválido.'
+                    );
+                }
+
+                mensagem.style.color = '#26734d';
+
+                mensagem.textContent =
+                    resultado.mensagem ||
+                    'Login realizado com sucesso!';
+
+                // Guarda a sessão para as outras telas usarem
+                localStorage.setItem('token', resultado.token);
+                localStorage.setItem(
+                    'usuario',
+                    JSON.stringify(resultado.usuario)
+                );
+
+                // Leva cada perfil para a sua tela principal
+                const destino =
+                    resultado.usuario.tipo_usuario === 'cooperativa'
+                        ? 'principal_cooperativa.html'
+                        : 'principal_cliente.html';
+
+                redirecionando = true;
+
+                setTimeout(function () {
+                    window.location.href = destino;
+                }, 700);
+
+            } catch (erro) {
+                mensagem.style.color = '#b42318';
+
+                mensagem.textContent =
+                    erro.message ||
+                    'Não foi possível conectar ao servidor.';
+            } finally {
+                if (!redirecionando) {
+                    botao.disabled = false;
+                    botao.textContent = 'Entrar';
+                }
+            }
+        });
+    </script>
+</body>
+</html>

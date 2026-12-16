@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mapa de pontos - EcoConecta</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="estilo.css">
+<style>
+.conteudo.cheio{padding:0}
+.loja{display:grid;grid-template-columns:380px 1fr;grid-template-rows:auto 1fr;grid-template-areas:"busca mapa" "lista mapa";height:calc(100vh - 46px)}
+.pbusca{grid-area:busca;background:#fff;padding:14px;border-right:1px solid var(--bd);border-bottom:1px solid var(--bd)}
+.plista{grid-area:lista;background:#fff;overflow-y:auto;border-right:1px solid var(--bd)}
+#mapa{grid-area:mapa;height:100%;border-radius:0}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.chip{border:1px solid var(--bd);background:#fff;border-radius:999px;padding:4px 12px;font:inherit;font-size:12px;cursor:pointer}
+.chip.on{background:var(--nav2);color:#fff;border-color:var(--nav2)}
+.card-p{padding:14px;border-bottom:1px solid var(--bd);border-left:4px solid transparent;cursor:pointer}
+.card-p:hover{background:#f8fafc}
+.card-p.sel{background:#eff6ff;border-left-color:var(--p)}
+.topc{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.dist{font-weight:700;color:var(--p);white-space:nowrap}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0 0}
+.tag{background:#eef2f7;border-radius:4px;padding:1px 7px;font-size:11px}
+.botoes{display:none;gap:8px;margin-top:10px}
+.card-p.sel .botoes{display:flex}
+.pinbox{background:none;border:0}
+.pin{width:34px;height:34px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#16a34a;border:3px solid #fff;box-shadow:0 2px 6px #0006;display:grid;place-items:center}
+.pin.osm{background:#64748b}
+.fonte{background:#e0ecff}
+.pin span{transform:rotate(45deg);color:#fff;font-size:15px;line-height:1}
+.pinbox.sel .pin{background:var(--nav2);width:42px;height:42px}
+@media(max-width:820px){
+ .loja{grid-template-columns:1fr;grid-template-rows:auto 50vh auto;grid-template-areas:"busca" "mapa" "lista";height:auto}
+ .plista{overflow:visible}
+}
+</style>
+</head>
+<body>
+<div class="app"><nav class="menu" id="menu"></nav>
+<div class="main"><header class="topo" id="topo"></header>
+<main class="conteudo cheio"><div class="loja">
+  <div class="pbusca">
+    <b style="font-size:15px">Encontre um ponto de descarte</b>
+    <form id="fbusca" class="barra" style="margin:10px 0 0;flex-wrap:nowrap">
+      <div class="busca"><span class="lupa"></span><input id="q" placeholder="Digite seu endereço ou CEP" aria-label="Endereço ou CEP"></div>
+      <button class="btn" type="submit">Buscar</button>
+    </form>
+    <button class="btn sec" id="btnLocal" type="button" style="margin-top:8px;width:100%;justify-content:center">Usar minha localização</button>
+    <div class="chips">
+      <button class="chip on" data-i="">Todos</button><button class="chip" data-i="celular">Celulares</button>
+      <button class="chip" data-i="pilha">Pilhas</button><button class="chip" data-i="computador">Computadores</button>
+      <button class="chip" data-i="bateria">Baterias</button>
+      <button class="chip" data-i="eletrodomestico">Eletrodomésticos</button>
+    </div>
+    <div id="aviso" class="mut" style="margin-top:8px"></div>
+    <div id="osmstatus" class="mut" style="font-size:12px"></div>
+  </div>
+  <div id="mapa"></div>
+  <div class="plista" id="lista">Carregando pontos...</div>
+</div></main></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="comum.js"></script>
+<script>
+const mapa = L.map('mapa').setView([-14.2, -51.9], 4);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(mapa);
+const camada = L.layerGroup().addTo(mapa);
+let pontos = [], osm = [], origem = null, mOrigem = null, marc = {}, chip = '', selId = null, osmChave = '', temp;
+const aviso = t => document.getElementById('aviso').textContent = t;
+const statusOsm = t => document.getElementById('osmstatus').textContent = t;
+const pos = p => [parseFloat(p.latitude), parseFloat(p.longitude)];
+const sa = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const wa = n => { const d = String(n).replace(/\D/g, ''); return 'https://wa.me/' + (d.length <= 11 ? '55' + d : d); };
+
+function km(a, b) {
+  const r = x => x * Math.PI / 180, dLa = r(b[0] - a[0]), dLo = r(b[1] - a[1]);
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dLo / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+}
+
+// Converte um elemento do OpenStreetMap para o mesmo formato dos pontos do banco
+function normalizar(e) {
+  const t = e.tags || {}, lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon;
+  if (lat == null) return null;
+  const itens = [['electrical_items', 'Eletroeletrônicos'], ['small_appliances', 'Pequenos eletrodomésticos'],
+    ['computers', 'Computadores'], ['mobile_phones', 'Celulares'], ['batteries', 'Pilhas e baterias']]
+    .filter(([k]) => t['recycling:' + k] === 'yes').map(x => x[1]).join(', ');
+  const rua = [t['addr:street'], t['addr:housenumber']].filter(Boolean).join(', ');
+  return {
+    id: 'osm-' + e.type + e.id, _osm: true,
+    nome_cooperativa: t.name || t.operator || t.brand || 'Ponto de coleta (sem nome)',
+    endereco: [rua, t['addr:suburb']].filter(Boolean).join(' - ') || 'Endereço não informado',
+    cidade: t['addr:city'] || '', itens_aceitos: itens,
+    horario_funcionamento: t.opening_hours || '', telefone: t.phone || t['contact:phone'] || '',
+    aceita_pilhas_baterias: t['recycling:batteries'] === 'yes' ? 1 : 0, aceita_eletrodomesticos: t['recycling:small_appliances'] === 'yes' ? 1 : 0,
+    latitude: lat, longitude: lon
+  };
+}
+
+function selecionar(id, mover) {
+  selId = id;
+  document.querySelectorAll('.card-p').forEach(c => c.classList.toggle('sel', c.dataset.id == id));
+  for (const k in marc) {
+    marc[k].getElement()?.classList.toggle('sel', k == id);
+    marc[k].setZIndexOffset(k == id ? 1000 : 0);
+  }
+  const p = pontos.concat(osm).find(x => x.id == id);
+  if (mover && p) mapa.setView(pos(p), Math.max(mapa.getZoom(), 15));
+}
+
+function desenhar(ajustar) {
+  const centro = origem || [mapa.getCenter().lat, mapa.getCenter().lng];
+  const ok = p => !chip || sa(p.itens_aceitos).includes(chip) || (chip === 'pilha' && +p.aceita_pilhas_baterias) || (chip === 'bateria' && +p.aceita_pilhas_baterias) || (chip === 'eletrodomestico' && +p.aceita_eletrodomesticos);
+  let vis = pontos.concat(osm).filter(ok);
+  vis.forEach(p => { p._c = km(centro, pos(p)); p._d = origem ? p._c : null; });
+  vis.sort((a, b) => a._c - b._c);
+  const total = vis.length;
+  vis = vis.slice(0, 80);
+  camada.clearLayers(); marc = {};
+  const lista = document.getElementById('lista');
+  lista.innerHTML = '';
+  aviso(total ? `${total} ponto(s)${total > 80 ? ' (mostrando os 80 mais próximos)' : ''}` : '');
+  if (!total) lista.innerHTML = '<div class="pad mut">Nenhum ponto encontrado nesta área. Mova o mapa, aproxime ou digite um endereço.</div>';
+  vis.forEach(p => {
+    const m = L.marker(pos(p), { icon: L.divIcon({ className: 'pinbox', html: `<div class="pin${p._osm ? ' osm' : ''}"><span>♻</span></div>`, iconSize: [34, 34], iconAnchor: [17, 34] }) }).addTo(camada);
+    m.on('click', () => { selecionar(p.id, false); document.querySelector(`.card-p[data-id="${p.id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+    marc[p.id] = m;
+    const tags = [...new Set([...(p.itens_aceitos || '').split(',').map(t => t.trim()).filter(Boolean).slice(0, 4),
+      ...(+p.aceita_pilhas_baterias ? ['Pilhas e baterias'] : []), ...(+p.aceita_eletrodomesticos ? ['Eletrodomésticos'] : [])])];
+    const rota = `https://www.google.com/maps/dir/?api=1&destination=${p.latitude},${p.longitude}`;
+    const c = document.createElement('div');
+    c.className = 'card-p'; c.dataset.id = p.id;
+    c.innerHTML = `<div class="topc"><b>${esc(p.nome_cooperativa)}</b>${p._d != null ? `<span class="dist">${p._d.toFixed(1).replace('.', ',')} km</span>` : ''}</div>
+      <div class="mut">${esc(p.endereco)}${p.cidade ? ', ' + esc(p.cidade) : ''}${p.cep ? ' - CEP ' + esc(p.cep) : ''}</div>
+      ${p.horario_funcionamento ? `<div class="mut">Horário: ${esc(p.horario_funcionamento)}</div>` : ''}
+      ${p.responsavel ? `<div class="mut">Responsável: ${esc(p.responsavel)}</div>` : ''}${p.email ? `<div class="mut">E-mail: ${esc(p.email)}</div>` : ''}
+      <div class="tags"><span class="tag fonte">${p._osm ? 'OpenStreetMap' : 'EcoConecta'}</span>${tags.map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+      <div class="botoes"><a class="btn" href="${rota}" target="_blank" rel="noopener">Como chegar</a>
+      ${p.telefone ? `<a class="btn sec" href="tel:${esc(p.telefone)}">Ligar</a>` : ''}${p.whatsapp ? `<a class="btn sec" href="${wa(p.whatsapp)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</div>`;
+    c.onclick = () => selecionar(p.id, true);
+    lista.appendChild(c);
+  });
+  const db = pontos.filter(ok);
+  if (ajustar && db.length) mapa.fitBounds(L.latLngBounds(db.map(pos)), { padding: [50, 50], maxZoom: 15 });
+  if (selId) selecionar(selId, false);
+}
+
+// Pontos de todo o Brasil: consulta o OpenStreetMap para a área visível do mapa
+async function buscarOSM() {
+  if (mapa.getZoom() < 11) {
+    osm = []; osmChave = '';
+    statusOsm('Aproxime o mapa ou digite um endereço para ver os pontos do OpenStreetMap.');
+    return desenhar(false);
+  }
+  const b = mapa.getBounds();
+  const bb = [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()].map(x => x.toFixed(3)).join(',');
+  if (bb === osmChave) return;
+  osmChave = bb;
+  statusOsm('Buscando pontos no OpenStreetMap...');
+  const f = ['electrical_items', 'small_appliances', 'computers', 'mobile_phones', 'batteries']
+    .map(k => `nwr["amenity"="recycling"]["recycling:${k}"="yes"](${bb});`).join('');
+  try {
+    const r = await fetch('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: 'data=' + encodeURIComponent(`[out:json][timeout:25];(${f});out center tags;`)
+    });
+    const j = await r.json();
+    osm = j.elements.map(normalizar).filter(Boolean);
+    statusOsm(`${osm.length} ponto(s) do OpenStreetMap nesta área (dados colaborativos).`);
+    desenhar(false);
+  } catch { osmChave = ''; statusOsm('Não foi possível consultar o OpenStreetMap agora.'); }
+}
+
+function definirOrigem(ll) {
+  origem = ll;
+  if (mOrigem) mOrigem.remove();
+  mOrigem = L.circleMarker(ll, { radius: 8, color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1 }).addTo(mapa).bindTooltip('Você está aqui');
+  mapa.setView(ll, 14, { animate: false });
+  desenhar(false);
+  buscarOSM();
+}
+
+document.getElementById('fbusca').onsubmit = async e => {
+  e.preventDefault();
+  const q = document.getElementById('q').value.trim();
+  if (!q) return;
+  aviso('Buscando endereço...');
+  try {
+    const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=' + encodeURIComponent(q));
+    const j = await r.json();
+    if (!j.length) return aviso('Endereço não encontrado. Tente incluir a cidade e o estado.');
+    definirOrigem([parseFloat(j[0].lat), parseFloat(j[0].lon)]);
+  } catch { aviso('Não foi possível buscar o endereço agora.'); }
+};
+document.getElementById('btnLocal').onclick = () => { aviso('Obtendo localização...'); mapa.locate(); };
+mapa.on('locationfound', e => definirOrigem([e.latlng.lat, e.latlng.lng]));
+mapa.on('locationerror', () => aviso('Não foi possível obter sua localização. Digite um endereço.'));
+mapa.on('moveend', () => { clearTimeout(temp); temp = setTimeout(buscarOSM, 700); });
+document.querySelectorAll('.chip').forEach(b => b.onclick = () => {
+  chip = b.dataset.i;
+  document.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b));
+  desenhar(false);
+});
+
+(async () => {
+  try { pontos = await (await fetch(API + '/pontos')).json(); }
+  catch { pontos = []; aviso('Não foi possível carregar os pontos cadastrados. O servidor está rodando?'); }
+  desenhar(true);
+  statusOsm('Aproxime o mapa ou digite um endereço para ver os pontos do OpenStreetMap.');
+})();
+</script>
+</body>
+</html>
